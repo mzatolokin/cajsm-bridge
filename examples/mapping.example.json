@@ -1,0 +1,20 @@
+{
+  "schema": "Infra",
+  "server_object_type": "Server",
+  "attributes": {
+    "externalId": { "paths": ["id"], "required": true },
+    "Name":       { "paths": ["name"] },
+    "ServerType": { "paths": ["server_type.name", "server_type"] },
+    "Status":     { "paths": ["status"] },
+    "Image":      { "paths": ["image.name", "image.os_flavor"] },
+    "Location":   { "paths": ["datacenter.location.name"] },
+    "IPv4":       { "paths": ["public_net.ipv4.ip"] },
+    "IPv6":       { "paths": ["public_net.ipv6.ip"] },
+    "Labels":     { "paths": ["labels"], "stringify_json": true },
+    "CreatedAt":  { "paths": ["created"] },
+    "Description": {
+      "template": "Server {{name}} @ {{datacenter.location.name}} (type: {{server_type.name}})",
+      "default": "N/A"
+    }
+  }
+}
