@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"cajsm-bridge/internal/config"
+	"cajsm-bridge/internal/jsm"
 	"cajsm-bridge/internal/mapping"
 	"cajsm-bridge/internal/output"
 	"cajsm-bridge/internal/provider"
@@ -57,13 +58,46 @@ func main() {
 
 	var payload []map[string]any
 	for _, it := range items {
-		attrs, err := mapping.BuildAttributes(mapCfg, it)
+		jsmPayload, err := mapping.BuildJSMPayload(mapCfg, it)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "[WARN] mapping: %v\n", err)
 			continue
 		}
-		payload = append(payload, attrs)
+		payload = append(payload, jsmPayload)
+
+		// If first-only flag is set, stop after the first successful object
+		if cfg.FirstOnly && len(payload) == 1 {
+			fmt.Printf("[INFO] First-only mode: processing only 1 object out of %d total\n", len(items))
+			break
+		}
 	}
 
-	must(output.PrintJSON(payload))
+	if cfg.DryRun {
+		// Preview what would be sent to JSM
+		fmt.Printf("[INFO] DRY RUN: Would send %d objects to JSM\n", len(payload))
+		fmt.Println("[INFO] DRY RUN: Preview of JSM payload:")
+		must(output.PrintJSON(payload))
+	} else if cfg.CreateJSM {
+		// Create objects in JSM
+		jsmClient, err := jsm.New(cfg.Debug)
+		must(err)
+
+		fmt.Printf("[INFO] Creating %d objects in JSM\n", len(payload))
+		responses, err := jsmClient.CreateObjects(context.Background(), payload)
+		must(err)
+
+		fmt.Printf("[INFO] Successfully created %d objects in JSM\n", len(responses))
+
+		// Convert responses to map for JSON output
+		var responseData []map[string]any
+		for _, resp := range responses {
+			responseData = append(responseData, map[string]any{
+				"id": resp.ID,
+			})
+		}
+		must(output.PrintJSON(responseData))
+	} else {
+		// Just print the payload
+		must(output.PrintJSON(payload))
+	}
 }

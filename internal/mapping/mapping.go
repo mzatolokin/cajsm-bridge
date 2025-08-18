@@ -5,22 +5,35 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 )
 
 type AttrRule struct {
-	Paths         []string `json:"paths"`
-	Template      string   `json:"template"`
-	Literal       string   `json:"literal"`
-	Default       string   `json:"default"`
-	StringifyJSON bool     `json:"stringify_json"`
-	Required      bool     `json:"required"`
+	Paths            []string          `json:"paths"`
+	Template         string            `json:"template"`
+	Literal          string            `json:"literal"`
+	Default          string            `json:"default"`
+	StringifyJSON    bool              `json:"stringify_json"`
+	Required         bool              `json:"required"`
+	JSMAttributeID   string            `json:"jsm_attribute_id"`
+	JSMAttributeType *JSMAttributeType `json:"jsm_attribute_type,omitempty"`
+}
+
+type JSMAttributeType struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+}
+
+type ObjectType struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 type Config struct {
-	Schema           string              `json:"schema"`
-	ServerObjectType string              `json:"server_object_type"`
-	Attributes       map[string]AttrRule `json:"attributes"`
+	Schema     string              `json:"schema"`
+	ObjectType ObjectType          `json:"object_type"`
+	Attributes map[string]AttrRule `json:"attributes"`
 }
 
 func Load(path string) (*Config, error) {
@@ -137,4 +150,101 @@ func BuildAttributes(cfg *Config, server map[string]any) (map[string]any, error)
 		}
 	}
 	return out, nil
+}
+
+// BuildJSMPayload creates JSM API payload for creating assets
+func BuildJSMPayload(cfg *Config, server map[string]any) (map[string]any, error) {
+	attrs, err := BuildAttributes(cfg, server)
+	if err != nil {
+		return nil, err
+	}
+
+	// Build JSM attributes array
+	var jsmAttributes []map[string]any
+	for field, rule := range cfg.Attributes {
+		if val, exists := attrs[field]; exists && rule.JSMAttributeID != "" {
+			// Convert value based on JSM attribute type
+			convertedVal := convertValueForJSMAttribute(val, rule.JSMAttributeType)
+
+			jsmAttributes = append(jsmAttributes, map[string]any{
+				"objectTypeAttributeId": rule.JSMAttributeID,
+				"objectAttributeValues": []map[string]any{
+					{"value": convertedVal},
+				},
+			})
+		}
+	}
+
+	return map[string]any{
+		"objectTypeId": cfg.ObjectType.ID,
+		"attributes":   jsmAttributes,
+	}, nil
+}
+
+// convertValueForJSMAttribute converts a value to the appropriate type for JSM
+func convertValueForJSMAttribute(val interface{}, attrType *JSMAttributeType) interface{} {
+	if attrType == nil {
+		return val // No type conversion if type is not specified
+	}
+
+	switch attrType.ID {
+	case 0: // Text
+		// Ensure it's a string
+		switch v := val.(type) {
+		case string:
+			return v
+		case int, int64, float64:
+			return fmt.Sprintf("%v", v)
+		default:
+			return fmt.Sprintf("%v", v)
+		}
+	case 1: // Integer
+		// Convert to integer
+		switch v := val.(type) {
+		case int:
+			return v
+		case int64:
+			return int(v)
+		case float64:
+			return int(v)
+		case string:
+			if i, err := strconv.Atoi(v); err == nil {
+				return i
+			}
+			// If conversion fails, return original value
+			return v
+		default:
+			return v
+		}
+	case 11: // IP Address
+		// Ensure it's a valid IP address string
+		switch v := val.(type) {
+		case string:
+			// Basic IP validation
+			if isValidIP(v) {
+				return v
+			}
+			// If not valid IP, return empty string or original
+			return ""
+		default:
+			return fmt.Sprintf("%v", v)
+		}
+	default:
+		return val // Return original value for unknown types
+	}
+}
+
+// isValidIP performs basic IP address validation
+func isValidIP(ip string) bool {
+	// Simple validation for IPv4
+	parts := strings.Split(ip, ".")
+	if len(parts) != 4 {
+		return false
+	}
+	for _, part := range parts {
+		if num, err := strconv.Atoi(part); err != nil || num < 0 || num > 255 {
+			return false
+		}
+	}
+	return true
 }

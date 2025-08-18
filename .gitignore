@@ -106,5 +106,8 @@ cajsm-bridge
 *.config.json
 !examples/mapping.example.json
 
+# Local mappers
+local_mappers/
+
 # Build directory
 build/

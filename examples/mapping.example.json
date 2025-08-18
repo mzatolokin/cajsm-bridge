@@ -1,20 +1,100 @@
 {
   "schema": "Infra",
-  "server_object_type": "Server",
+  "object_type": {
+    "id": "93",
+    "name": "cloudname"
+  },
   "attributes": {
-    "externalId": { "paths": ["id"], "required": true },
-    "Name":       { "paths": ["name"] },
-    "ServerType": { "paths": ["server_type.name", "server_type"] },
-    "Status":     { "paths": ["status"] },
-    "Image":      { "paths": ["image.name", "image.os_flavor"] },
-    "Location":   { "paths": ["datacenter.location.name"] },
-    "IPv4":       { "paths": ["public_net.ipv4.ip"] },
-    "IPv6":       { "paths": ["public_net.ipv6.ip"] },
-    "Labels":     { "paths": ["labels"], "stringify_json": true },
-    "CreatedAt":  { "paths": ["created"] },
+    "externalId": { 
+      "paths": ["id"], 
+      "required": true,
+      "jsm_attribute_id": "186",
+      "jsm_attribute_type": {
+        "id": 0,
+        "name": "Text"
+      }
+    },
+    "Name": { 
+      "paths": ["name"],
+      "jsm_attribute_id": "391",
+      "jsm_attribute_type": {
+        "id": 0,
+        "name": "Text"
+      }
+    },
+    "ServerType": { 
+      "paths": ["server_type.name", "server_type"],
+      "jsm_attribute_id": "392",
+      "jsm_attribute_type": {
+        "id": 0,
+        "name": "Text"
+      }
+    },
+    "Status": { 
+      "paths": ["status"],
+      "jsm_attribute_id": "393",
+      "jsm_attribute_type": {
+        "id": 0,
+        "name": "Text"
+      }
+    },
+    "Image": { 
+      "paths": ["image.name", "image.os_flavor"],
+      "jsm_attribute_id": "394",
+      "jsm_attribute_type": {
+        "id": 0,
+        "name": "Text"
+      }
+    },
+    "Location": { 
+      "paths": ["datacenter.location.name"],
+      "jsm_attribute_id": "395",
+      "jsm_attribute_type": {
+        "id": 0,
+        "name": "Text"
+      }
+    },
+    "IPv4": { 
+      "paths": ["public_net.ipv4.ip"],
+      "jsm_attribute_id": "396",
+      "jsm_attribute_type": {
+        "id": 11,
+        "name": "IP Address"
+      }
+    },
+    "IPv6": { 
+      "paths": ["public_net.ipv6.ip"],
+      "jsm_attribute_id": "397",
+      "jsm_attribute_type": {
+        "id": 0,
+        "name": "Text"
+      }
+    },
+    "Labels": { 
+      "paths": ["labels"], 
+      "stringify_json": true,
+      "jsm_attribute_id": "398",
+      "jsm_attribute_type": {
+        "id": 0,
+        "name": "Text"
+      }
+    },
+    "CreatedAt": { 
+      "paths": ["created"],
+      "jsm_attribute_id": "399",
+      "jsm_attribute_type": {
+        "id": 0,
+        "name": "Text"
+      }
+    },
     "Description": {
       "template": "Server {{name}} @ {{datacenter.location.name}} (type: {{server_type.name}})",
-      "default": "N/A"
+      "default": "N/A",
+      "jsm_attribute_id": "400",
+      "jsm_attribute_type": {
+        "id": 0,
+        "name": "Text"
+      }
     }
   }
 }
