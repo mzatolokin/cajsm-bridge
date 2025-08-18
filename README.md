@@ -216,6 +216,28 @@ The tool now generates JSM API payload format:
 - [ ] **Networks** - Network configurations and subnets
 - [ ] **Volumes** - Storage volumes and disks
 
+## Testing
+
+The project includes comprehensive unit tests for all major components:
+
+```bash
+# Run all tests
+make test
+
+# Run tests with verbose output
+make test-verbose
+
+# Run tests with coverage report
+make test-coverage
+
+# Run specific package tests
+make test-mapping
+make test-config
+make test-output
+make test-httpx
+make test-main
+```
+
 ## License
 
 MIT License

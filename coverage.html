@@ -1,0 +1,829 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>cajsm-bridge: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">cajsm-bridge/cmd/cajsm-bridge/main.go (13.0%)</option>
+				
+				<option value="file1">cajsm-bridge/internal/config/config.go (100.0%)</option>
+				
+				<option value="file2">cajsm-bridge/internal/httpx/httpx.go (83.3%)</option>
+				
+				<option value="file3">cajsm-bridge/internal/jsm/jsm.go (0.0%)</option>
+				
+				<option value="file4">cajsm-bridge/internal/mapping/mapping.go (63.1%)</option>
+				
+				<option value="file5">cajsm-bridge/internal/output/stdout.go (80.0%)</option>
+				
+				<option value="file6">cajsm-bridge/internal/provider/hetzner/hetzner.go (18.9%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package main
+
+import (
+        "context"
+        "fmt"
+        "os"
+        "strings"
+
+        "cajsm-bridge/internal/config"
+        "cajsm-bridge/internal/jsm"
+        "cajsm-bridge/internal/mapping"
+        "cajsm-bridge/internal/output"
+        "cajsm-bridge/internal/provider"
+        "cajsm-bridge/internal/provider/hetzner"
+)
+
+func must(err error) <span class="cov0" title="0">{
+        if err != nil </span><span class="cov0" title="0">{
+                fmt.Fprintln(os.Stderr, "[ERROR]", err)
+                os.Exit(2)
+        }</span>
+}
+
+func selectProvider(name string) (provider.Provider, error) <span class="cov8" title="1">{
+        switch strings.ToLower(name) </span>{
+        case "hetzner":<span class="cov8" title="1">
+                return hetzner.New()</span>
+        default:<span class="cov8" title="1">
+                return nil, fmt.Errorf("unknown provider: %s", name)</span>
+        }
+}
+
+func parseKind(s string) (provider.ResourceKind, error) <span class="cov8" title="1">{
+        switch strings.ToLower(s) </span>{
+        case "servers":<span class="cov8" title="1">
+                return provider.Servers, nil</span>
+        default:<span class="cov8" title="1">
+                return "", fmt.Errorf("unknown kind: %s", s)</span>
+        }
+}
+
+func main() <span class="cov0" title="0">{
+        cfg := config.Parse()
+
+        kind, err := parseKind(cfg.Kind)
+        must(err)
+
+        p, err := selectProvider(cfg.Provider)
+        must(err)
+
+        fmt.Printf("[INFO] provider=%s kind=%s\n", p.Name(), kind)
+        items, err := p.List(context.Background(), kind)
+        must(err)
+        fmt.Printf("[INFO] fetched %d items\n", len(items))
+
+        mapCfg, err := mapping.Load(cfg.MappingFile)
+        must(err)
+
+        var payload []map[string]any
+        for _, it := range items </span><span class="cov0" title="0">{
+                jsmPayload, err := mapping.BuildJSMPayload(mapCfg, it)
+                if err != nil </span><span class="cov0" title="0">{
+                        fmt.Fprintf(os.Stderr, "[WARN] mapping: %v\n", err)
+                        continue</span>
+                }
+                <span class="cov0" title="0">payload = append(payload, jsmPayload)
+
+                // If first-only flag is set, stop after the first successful object
+                if cfg.FirstOnly &amp;&amp; len(payload) == 1 </span><span class="cov0" title="0">{
+                        fmt.Printf("[INFO] First-only mode: processing only 1 object out of %d total\n", len(items))
+                        break</span>
+                }
+        }
+
+        <span class="cov0" title="0">if cfg.DryRun </span><span class="cov0" title="0">{
+                // Preview what would be sent to JSM
+                fmt.Printf("[INFO] DRY RUN: Would send %d objects to JSM\n", len(payload))
+                fmt.Println("[INFO] DRY RUN: Preview of JSM payload:")
+                must(output.PrintJSON(payload))
+        }</span> else<span class="cov0" title="0"> if cfg.CreateJSM </span><span class="cov0" title="0">{
+                // Create objects in JSM
+                jsmClient, err := jsm.New(cfg.Debug)
+                must(err)
+
+                fmt.Printf("[INFO] Creating %d objects in JSM\n", len(payload))
+                responses, err := jsmClient.CreateObjects(context.Background(), payload)
+                must(err)
+
+                fmt.Printf("[INFO] Successfully created %d objects in JSM\n", len(responses))
+
+                // Convert responses to map for JSON output
+                var responseData []map[string]any
+                for _, resp := range responses </span><span class="cov0" title="0">{
+                        responseData = append(responseData, map[string]any{
+                                "id": resp.ID,
+                        })
+                }</span>
+                <span class="cov0" title="0">must(output.PrintJSON(responseData))</span>
+        } else<span class="cov0" title="0"> {
+                // Just print the payload
+                must(output.PrintJSON(payload))
+        }</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package config
+
+import "flag"
+
+type Config struct {
+        Provider    string // hetzner, aws, ...
+        Kind        string // servers, ...
+        MappingFile string
+        CreateJSM   bool // whether to create objects in JSM
+        DryRun      bool // preview what would be sent to JSM
+        FirstOnly   bool // create only the first object (for testing)
+        Debug       bool // enable debug logging
+}
+
+func Parse() Config <span class="cov8" title="1">{
+        var cfg Config
+        flag.StringVar(&amp;cfg.Provider, "provider", "hetzner", "cloud provider (hetzner, ...)")
+        flag.StringVar(&amp;cfg.Kind, "kind", "servers", "resource kind (servers)")
+        flag.StringVar(&amp;cfg.MappingFile, "mapping", "examples/mapping.example.json", "path to mapping config")
+        flag.BoolVar(&amp;cfg.CreateJSM, "create-jsm", false, "create objects in JSM")
+        flag.BoolVar(&amp;cfg.DryRun, "dry-run", false, "preview what would be sent to JSM")
+        flag.BoolVar(&amp;cfg.FirstOnly, "first-only", false, "create only the first object (for testing)")
+        flag.BoolVar(&amp;cfg.Debug, "debug", false, "enable debug logging")
+        flag.Parse()
+        return cfg
+}</span>
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package httpx
+
+import (
+        "math"
+        "net/http"
+        "time"
+)
+
+type RetryPolicy struct {
+        Max        int
+        BackoffSec float64
+        RetryOn    []int // HTTP status codes for retry
+}
+
+type retryTransport struct {
+        base   http.RoundTripper
+        policy RetryPolicy
+}
+
+func NewRetryTransport(base http.RoundTripper, p RetryPolicy) http.RoundTripper <span class="cov8" title="1">{
+        if base == nil </span><span class="cov8" title="1">{
+                base = http.DefaultTransport
+        }</span>
+        <span class="cov8" title="1">if p.Max &lt;= 0 </span><span class="cov8" title="1">{
+                p.Max = 3
+        }</span>
+        <span class="cov8" title="1">if p.BackoffSec &lt;= 0 </span><span class="cov8" title="1">{
+                p.BackoffSec = 0.2
+        }</span>
+        <span class="cov8" title="1">return &amp;retryTransport{base: base, policy: p}</span>
+}
+
+func (t *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) <span class="cov8" title="1">{
+        var resp *http.Response
+        var err error
+
+        for attempt := 1; attempt &lt;= t.policy.Max; attempt++ </span><span class="cov8" title="1">{
+                resp, err = t.base.RoundTrip(req)
+                // network errors → retry
+                if err != nil </span><span class="cov0" title="0">{
+                        if attempt == t.policy.Max </span><span class="cov0" title="0">{
+                                return resp, err
+                        }</span>
+                        <span class="cov0" title="0">sleep(attempt, t.policy.BackoffSec)
+                        continue</span>
+                }
+
+                // status codes for retries
+                <span class="cov8" title="1">retryable := false
+                for _, s := range t.policy.RetryOn </span><span class="cov8" title="1">{
+                        if resp.StatusCode == s </span><span class="cov8" title="1">{
+                                retryable = true
+                                break</span>
+                        }
+                }
+                <span class="cov8" title="1">if !retryable </span><span class="cov8" title="1">{
+                        return resp, nil
+                }</span>
+                <span class="cov8" title="1">if attempt == t.policy.Max </span><span class="cov8" title="1">{
+                        return resp, nil
+                }</span>
+                <span class="cov8" title="1">_ = resp.Body.Close()
+                sleep(attempt, t.policy.BackoffSec)</span>
+        }
+        <span class="cov0" title="0">return resp, err</span>
+}
+
+func sleep(attempt int, base float64) <span class="cov8" title="1">{
+        sec := base * math.Pow(2, float64(attempt-1))
+        time.Sleep(time.Duration(sec * float64(time.Second)))
+}</span>
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package jsm
+
+import (
+        "bytes"
+        "context"
+        "encoding/json"
+        "fmt"
+        "net/http"
+        "os"
+        "time"
+
+        "cajsm-bridge/internal/httpx"
+)
+
+type Client struct {
+        baseURL    string
+        workspace  string
+        authToken  string
+        httpClient *http.Client
+        debug      bool
+}
+
+type CreateObjectRequest struct {
+        ObjectTypeID string            `json:"objectTypeId"`
+        Attributes   []ObjectAttribute `json:"attributes"`
+}
+
+type ObjectAttribute struct {
+        ObjectTypeAttributeID string                 `json:"objectTypeAttributeId"`
+        ObjectAttributeValues []ObjectAttributeValue `json:"objectAttributeValues"`
+}
+
+type ObjectAttributeValue struct {
+        Value interface{} `json:"value"`
+}
+
+type CreateObjectResponse struct {
+        ID string `json:"id"`
+}
+
+func New(debug bool) (*Client, error) <span class="cov0" title="0">{
+        baseURL := os.Getenv("JSM_BASE_URL")
+        if baseURL == "" </span><span class="cov0" title="0">{
+                baseURL = "https://api.atlassian.com/jsm/assets/workspace"
+        }</span>
+
+        <span class="cov0" title="0">workspace := os.Getenv("JSM_WORKSPACE")
+        if workspace == "" </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("JSM_WORKSPACE environment variable is required")
+        }</span>
+
+        <span class="cov0" title="0">authToken := os.Getenv("JSM_AUTH_TOKEN")
+        if authToken == "" </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("JSM_AUTH_TOKEN environment variable is required")
+        }</span>
+
+        <span class="cov0" title="0">return &amp;Client{
+                baseURL:   baseURL,
+                workspace: workspace,
+                authToken: authToken,
+                debug:     debug,
+                httpClient: &amp;http.Client{
+                        Timeout: 30 * time.Second,
+                        Transport: httpx.NewRetryTransport(http.DefaultTransport, httpx.RetryPolicy{
+                                Max:        3,
+                                BackoffSec: 1.0,
+                                RetryOn:    []int{429, 502, 503, 504},
+                        }),
+                },
+        }, nil</span>
+}
+
+func (c *Client) CreateObject(ctx context.Context, payload map[string]interface{}) (*CreateObjectResponse, error) <span class="cov0" title="0">{
+        url := fmt.Sprintf("%s/%s/v1/object/create", c.baseURL, c.workspace)
+
+        jsonData, err := json.MarshalIndent(payload, "", "  ")
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to marshal payload: %w", err)
+        }</span>
+
+        // Log the exact payload being sent if debug is enabled
+        <span class="cov0" title="0">if c.debug </span><span class="cov0" title="0">{
+                fmt.Printf("[DEBUG] Sending payload to JSM:\n%s\n", string(jsonData))
+        }</span>
+
+        <span class="cov0" title="0">req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewBuffer(jsonData))
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to create request: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">req.Header.Set("Authorization", "Basic "+c.authToken)
+        req.Header.Set("Accept", "application/json")
+        req.Header.Set("Content-Type", "application/json")
+
+        resp, err := c.httpClient.Do(req)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to send request: %w", err)
+        }</span>
+        <span class="cov0" title="0">defer resp.Body.Close()
+
+        if resp.StatusCode != http.StatusOK &amp;&amp; resp.StatusCode != http.StatusCreated </span><span class="cov0" title="0">{
+                var errorBody map[string]interface{}
+                _ = json.NewDecoder(resp.Body).Decode(&amp;errorBody)
+                return nil, fmt.Errorf("JSM API error %d: %v", resp.StatusCode, errorBody)
+        }</span>
+
+        <span class="cov0" title="0">var response CreateObjectResponse
+        if err := json.NewDecoder(resp.Body).Decode(&amp;response); err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to decode response: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">return &amp;response, nil</span>
+}
+
+func (c *Client) CreateObjects(ctx context.Context, payloads []map[string]interface{}) ([]*CreateObjectResponse, error) <span class="cov0" title="0">{
+        var responses []*CreateObjectResponse
+
+        for i, payload := range payloads </span><span class="cov0" title="0">{
+                fmt.Printf("[INFO] Creating JSM object %d/%d\n", i+1, len(payloads))
+
+                response, err := c.CreateObject(ctx, payload)
+                if err != nil </span><span class="cov0" title="0">{
+                        fmt.Fprintf(os.Stderr, "[ERROR] Failed to create object %d: %v\n", i+1, err)
+                        continue</span>
+                }
+
+                <span class="cov0" title="0">responses = append(responses, response)
+                fmt.Printf("[INFO] Created JSM object with ID: %s\n", response.ID)</span>
+        }
+
+        <span class="cov0" title="0">return responses, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package mapping
+
+import (
+        "encoding/json"
+        "errors"
+        "fmt"
+        "os"
+        "strconv"
+        "strings"
+)
+
+type AttrRule struct {
+        Paths            []string          `json:"paths"`
+        Template         string            `json:"template"`
+        Literal          string            `json:"literal"`
+        Default          string            `json:"default"`
+        StringifyJSON    bool              `json:"stringify_json"`
+        Required         bool              `json:"required"`
+        JSMAttributeID   string            `json:"jsm_attribute_id"`
+        JSMAttributeType *JSMAttributeType `json:"jsm_attribute_type,omitempty"`
+}
+
+type JSMAttributeType struct {
+        ID   int    `json:"id"`
+        Name string `json:"name"`
+}
+
+type ObjectType struct {
+        ID   string `json:"id"`
+        Name string `json:"name"`
+}
+
+type Config struct {
+        Schema     string              `json:"schema"`
+        ObjectType ObjectType          `json:"object_type"`
+        Attributes map[string]AttrRule `json:"attributes"`
+}
+
+func Load(path string) (*Config, error) <span class="cov8" title="1">{
+        b, err := os.ReadFile(path)
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("read mapping: %w", err)
+        }</span>
+        <span class="cov8" title="1">var c Config
+        if err := json.Unmarshal(b, &amp;c); err != nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("parse mapping: %w", err)
+        }</span>
+        <span class="cov8" title="1">if len(c.Attributes) == 0 </span><span class="cov0" title="0">{
+                return nil, errors.New("mapping.attributes is empty")
+        }</span>
+        <span class="cov8" title="1">return &amp;c, nil</span>
+}
+
+// --- helpers ---
+
+func getByPath(m any, path string) (any, bool) <span class="cov8" title="1">{
+        cur := m
+        for _, seg := range strings.Split(path, ".") </span><span class="cov8" title="1">{
+                obj, ok := cur.(map[string]any)
+                if !ok </span><span class="cov0" title="0">{
+                        return nil, false
+                }</span>
+                <span class="cov8" title="1">v, ok := obj[seg]
+                if !ok </span><span class="cov8" title="1">{
+                        return nil, false
+                }</span>
+                <span class="cov8" title="1">cur = v</span>
+        }
+        <span class="cov8" title="1">switch v := cur.(type) </span>{
+        case nil:<span class="cov0" title="0">
+                return nil, false</span>
+        case string:<span class="cov8" title="1">
+                if v == "" </span><span class="cov8" title="1">{
+                        return nil, false
+                }</span>
+        }
+        <span class="cov8" title="1">return cur, true</span>
+}
+
+func firstNonEmpty(m any, paths []string) (any, bool) <span class="cov8" title="1">{
+        for _, p := range paths </span><span class="cov8" title="1">{
+                if v, ok := getByPath(m, p); ok </span><span class="cov8" title="1">{
+                        return v, true
+                }</span>
+        }
+        <span class="cov8" title="1">return nil, false</span>
+}
+
+func renderTemplate(tpl string, src map[string]any) string <span class="cov8" title="1">{
+        out := tpl
+        for </span><span class="cov8" title="1">{
+                i := strings.Index(out, "{{")
+                if i &lt; 0 </span><span class="cov8" title="1">{
+                        break</span>
+                }
+                <span class="cov8" title="1">j := strings.Index(out[i+2:], "}}")
+                if j &lt; 0 </span><span class="cov0" title="0">{
+                        break</span>
+                }
+                <span class="cov8" title="1">key := strings.TrimSpace(out[i+2 : i+2+j])
+                val, _ := getByPath(src, key)
+                var s string
+                switch vv := val.(type) </span>{
+                case nil:<span class="cov0" title="0">
+                        s = ""</span>
+                case string:<span class="cov8" title="1">
+                        s = vv</span>
+                default:<span class="cov0" title="0">
+                        b, _ := json.Marshal(vv)
+                        s = string(b)</span>
+                }
+                <span class="cov8" title="1">out = out[:i] + s + out[i+2+j+2:]</span>
+        }
+        <span class="cov8" title="1">return out</span>
+}
+
+func BuildAttributes(cfg *Config, server map[string]any) (map[string]any, error) <span class="cov8" title="1">{
+        out := make(map[string]any)
+        for field, rule := range cfg.Attributes </span><span class="cov8" title="1">{
+                var val any
+                switch </span>{
+                case rule.Literal != "":<span class="cov0" title="0">
+                        val = rule.Literal</span>
+                case rule.Template != "":<span class="cov8" title="1">
+                        val = renderTemplate(rule.Template, server)</span>
+                case len(rule.Paths) &gt; 0:<span class="cov8" title="1">
+                        if got, ok := firstNonEmpty(server, rule.Paths); ok </span><span class="cov8" title="1">{
+                                if rule.StringifyJSON </span><span class="cov0" title="0">{
+                                        b, _ := json.Marshal(got)
+                                        val = string(b)
+                                }</span> else<span class="cov8" title="1"> {
+                                        switch got.(type) </span>{
+                                        case string, float64, bool, int, int64:<span class="cov8" title="1">
+                                                val = got</span>
+                                        default:<span class="cov0" title="0">
+                                                b, _ := json.Marshal(got)
+                                                val = string(b)</span>
+                                        }
+                                }
+                        }
+                }
+                <span class="cov8" title="1">if (val == nil || val == "") &amp;&amp; rule.Default != "" </span><span class="cov0" title="0">{
+                        val = rule.Default
+                }</span>
+                <span class="cov8" title="1">if (val == nil || val == "") &amp;&amp; rule.Required </span><span class="cov8" title="1">{
+                        return nil, fmt.Errorf("required attribute %q is empty", field)
+                }</span>
+                <span class="cov8" title="1">if val != nil &amp;&amp; val != "" </span><span class="cov8" title="1">{
+                        out[field] = val
+                }</span>
+        }
+        <span class="cov8" title="1">return out, nil</span>
+}
+
+// BuildJSMPayload creates JSM API payload for creating assets
+func BuildJSMPayload(cfg *Config, server map[string]any) (map[string]any, error) <span class="cov8" title="1">{
+        attrs, err := BuildAttributes(cfg, server)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        // Build JSM attributes array
+        <span class="cov8" title="1">var jsmAttributes []map[string]any
+        for field, rule := range cfg.Attributes </span><span class="cov8" title="1">{
+                if val, exists := attrs[field]; exists &amp;&amp; rule.JSMAttributeID != "" </span><span class="cov8" title="1">{
+                        // Convert value based on JSM attribute type
+                        convertedVal := convertValueForJSMAttribute(val, rule.JSMAttributeType)
+
+                        jsmAttributes = append(jsmAttributes, map[string]any{
+                                "objectTypeAttributeId": rule.JSMAttributeID,
+                                "objectAttributeValues": []map[string]any{
+                                        {"value": convertedVal},
+                                },
+                        })
+                }</span>
+        }
+
+        <span class="cov8" title="1">return map[string]any{
+                "objectTypeId": cfg.ObjectType.ID,
+                "attributes":   jsmAttributes,
+        }, nil</span>
+}
+
+// convertValueForJSMAttribute converts a value to the appropriate type for JSM
+func convertValueForJSMAttribute(val interface{}, attrType *JSMAttributeType) interface{} <span class="cov8" title="1">{
+        if attrType == nil </span><span class="cov0" title="0">{
+                return val // No type conversion if type is not specified
+        }</span>
+
+        <span class="cov8" title="1">switch attrType.ID </span>{
+        case 0:<span class="cov8" title="1"> // Text
+                // Ensure it's a string
+                switch v := val.(type) </span>{
+                case string:<span class="cov8" title="1">
+                        return v</span>
+                case int, int64, float64:<span class="cov0" title="0">
+                        return fmt.Sprintf("%v", v)</span>
+                default:<span class="cov0" title="0">
+                        return fmt.Sprintf("%v", v)</span>
+                }
+        case 1:<span class="cov0" title="0"> // Integer
+                // Convert to integer
+                switch v := val.(type) </span>{
+                case int:<span class="cov0" title="0">
+                        return v</span>
+                case int64:<span class="cov0" title="0">
+                        return int(v)</span>
+                case float64:<span class="cov0" title="0">
+                        return int(v)</span>
+                case string:<span class="cov0" title="0">
+                        if i, err := strconv.Atoi(v); err == nil </span><span class="cov0" title="0">{
+                                return i
+                        }</span>
+                        // If conversion fails, return original value
+                        <span class="cov0" title="0">return v</span>
+                default:<span class="cov0" title="0">
+                        return v</span>
+                }
+        case 11:<span class="cov0" title="0"> // IP Address
+                // Ensure it's a valid IP address string
+                switch v := val.(type) </span>{
+                case string:<span class="cov0" title="0">
+                        // Basic IP validation
+                        if isValidIP(v) </span><span class="cov0" title="0">{
+                                return v
+                        }</span>
+                        // If not valid IP, return empty string or original
+                        <span class="cov0" title="0">return ""</span>
+                default:<span class="cov0" title="0">
+                        return fmt.Sprintf("%v", v)</span>
+                }
+        default:<span class="cov0" title="0">
+                return val</span> // Return original value for unknown types
+        }
+}
+
+// isValidIP performs basic IP address validation
+func isValidIP(ip string) bool <span class="cov0" title="0">{
+        // Simple validation for IPv4
+        parts := strings.Split(ip, ".")
+        if len(parts) != 4 </span><span class="cov0" title="0">{
+                return false
+        }</span>
+        <span class="cov0" title="0">for _, part := range parts </span><span class="cov0" title="0">{
+                if num, err := strconv.Atoi(part); err != nil || num &lt; 0 || num &gt; 255 </span><span class="cov0" title="0">{
+                        return false
+                }</span>
+        }
+        <span class="cov0" title="0">return true</span>
+}
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package output
+
+import (
+        "encoding/json"
+        "fmt"
+)
+
+// Print already mapped payload (list of objects).
+func PrintJSON(payload []map[string]any) error <span class="cov8" title="1">{
+        b, err := json.MarshalIndent(payload, "", "  ")
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">fmt.Println(string(b))
+        return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">package hetzner
+
+import (
+        "context"
+        "encoding/json"
+        "fmt"
+        "net/http"
+        "os"
+        "time"
+
+        "cajsm-bridge/internal/httpx"
+        "cajsm-bridge/internal/provider"
+)
+
+const defaultAPI = "https://api.hetzner.cloud/v1"
+
+type Client struct {
+        apiBase string
+        token   string
+        hc      *http.Client
+}
+
+func New() (*Client, error) <span class="cov8" title="1">{
+        token := os.Getenv("HETZNER_TOKEN")
+        if token == "" </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("HETZNER_TOKEN is required")
+        }</span>
+        <span class="cov8" title="1">api := os.Getenv("HETZNER_API")
+        if api == "" </span><span class="cov8" title="1">{
+                api = defaultAPI
+        }</span>
+        <span class="cov8" title="1">return &amp;Client{
+                apiBase: api,
+                token:   token,
+                hc: &amp;http.Client{
+                        Timeout: 30 * time.Second,
+                        Transport: httpx.NewRetryTransport(http.DefaultTransport, httpx.RetryPolicy{
+                                Max:        5,
+                                BackoffSec: 0.4,
+                                RetryOn:    []int{429, 502, 503, 504},
+                        }),
+                },
+        }, nil</span>
+}
+
+func (c *Client) Name() string <span class="cov8" title="1">{ return "hetzner" }</span>
+
+type serverList struct {
+        Servers []map[string]any `json:"servers"`
+        Meta    map[string]any   `json:"meta"`
+}
+
+func (c *Client) List(ctx context.Context, kind provider.ResourceKind) ([]map[string]any, error) <span class="cov0" title="0">{
+        switch kind </span>{
+        case provider.Servers:<span class="cov0" title="0">
+                return c.listServers(ctx)</span>
+        default:<span class="cov0" title="0">
+                return nil, fmt.Errorf("unsupported kind: %s", kind)</span>
+        }
+}
+
+func (c *Client) listServers(ctx context.Context) ([]map[string]any, error) <span class="cov0" title="0">{
+        var all []map[string]any
+        page := 1
+        perPage := 50
+
+        for </span><span class="cov0" title="0">{
+                req, err := http.NewRequestWithContext(ctx, "GET",
+                        fmt.Sprintf("%s/servers?page=%d&amp;per_page=%d", c.apiBase, page, perPage), nil)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">req.Header.Set("Authorization", "Bearer "+c.token)
+
+                resp, err := c.hc.Do(req)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">defer resp.Body.Close()
+
+                if resp.StatusCode != http.StatusOK </span><span class="cov0" title="0">{
+                        var body struct {
+                                Error string `json:"error"`
+                        }
+                        _ = json.NewDecoder(resp.Body).Decode(&amp;body)
+                        return nil, fmt.Errorf("hetzner api %d: %s", resp.StatusCode, body.Error)
+                }</span>
+
+                <span class="cov0" title="0">var data serverList
+                if err := json.NewDecoder(resp.Body).Decode(&amp;data); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">all = append(all, data.Servers...)
+
+                if pagination, ok := data.Meta["pagination"].(map[string]any); ok </span><span class="cov0" title="0">{
+                        if next, ok := pagination["next_page"].(float64); ok &amp;&amp; next &gt; 0 </span><span class="cov0" title="0">{
+                                page = int(next)
+                                continue</span>
+                        }
+                }
+                <span class="cov0" title="0">break</span>
+        }
+        <span class="cov0" title="0">return all, nil</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
